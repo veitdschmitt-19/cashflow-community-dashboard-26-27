@@ -154,6 +154,9 @@
   .barrow .track.div .zero{position:absolute;top:0;bottom:0;width:1px;background:var(--text-muted);opacity:.6;z-index:1;}
   .barrow .track.div .neg{position:absolute;top:0;bottom:0;background:var(--red);}
   .barrow .track.div .pos{position:absolute;top:0;bottom:0;background:var(--accent);}
+  .heatmap td.heat{border-right:2px solid var(--surface);}
+  .heatmap tr.heatrow{cursor:pointer;}
+  .heatmap tr.heatrow:hover td:first-child,.heatmap tr.heatrow:focus-visible td:first-child,.heatmap tr.heatrow.on td:first-child{background:var(--surface-2);}
   .chartbox{position:relative;width:100%;}
   td.pos,span.pos{color:var(--accent);}
   td.neg,span.neg{color:var(--red);}
@@ -265,6 +268,7 @@
     </div>
     <div class="tabbar" id="subTabbar">
       <button class="tabbtn active" data-group="ueberblick" data-tab="tab-premium">Prämieneinnahmen</button>
+      <button class="tabbtn" data-group="ueberblick" data-tab="tab-monat">Prämien pro Monat</button>
       <button class="tabbtn" data-group="ueberblick" data-tab="tab-allokation">Kapitalallokation</button>
       <button class="tabbtn" data-group="ueberblick" data-tab="tab-buch">Buchgewinne/-verluste</button>
       <button class="tabbtn" data-group="ueberblick" data-tab="tab-saldo">Prämien vs. Buchergebnis</button>
@@ -317,6 +321,25 @@
       Hinweis: Werte werden bei jedem Seitenaufruf live aus dem öffentlichen Google Sheet „Monthly und Weekly Trading Journal Cashflow Community 2.0" berechnet (Tab „📅Monthly &amp; Weekly" für Prämien &amp; Andienungs-Gewinne/-Verluste, Tab „🌅🌃Day &amp; Overnight" für Overnight-Trades, abgeglichen mit „🏭 Symbol-Name-Sektor"). Ist ein Investment-Verlust aus einer Andienung kleiner als die dafür erhaltene Prämie, wird er direkt verrechnet und nur die verbleibende Restprämie ausgewiesen. Gesamt = Optionsprämie (netto nach Gebühren/Rückkäufen) + Investment-Gewinn/-Verlust bei eingebuchten Calls + Gewinn aus Overnight/Day-Trades. Keine Anlageberatung – reine Auswertung der in diesem Community-Sheet erfassten Trades.
       <br><br>
       <strong>*</strong> = Ticker gilt laut Fundamentalanalyse (Tab „Fundamental-Analyse") als kritisch. <strong>**</strong> = Ticker wird von der Community gehandelt, taucht aber nicht in der Fundamentalanalyse-Watchlist auf und wird daher als ETF behandelt. Details siehe Tab „Fundamental-Analyse".
+    </div>
+  </div>
+
+  <!-- ============ TAB: PRÄMIEN PRO MONAT ============ -->
+  <div class="tabpanel" id="tab-monat">
+    <section>
+      <h2>Optionsprämien pro Monat <span class="tag">Stichtag: Cashflow-Montag</span></h2>
+      <p class="hint">Balken: gesamte Netto-Optionsprämie je Monat (der laufende Monat ist blasser). Linien: S&amp;P 500 und Nasdaq Composite als Veränderung in % seit dem 24.08.2026 (rechte Achse). Ein Klick auf eine Zeile der Tabelle unten ersetzt die Gesamtbalken durch die Linie dieses Tickers; mehrere lassen sich vergleichen.</p>
+      <div class="wk-tools"><button class="wk-toolbtn" id="monatReset">Auswahl aufheben (Gesamt zeigen)</button></div>
+      <div class="chartbox" id="monatChartBox" style="height:400px"></div>
+    </section>
+
+    <section>
+      <h2>Prämien je Ticker und Monat <span class="tag">sortiert nach Summe</span></h2>
+      <p class="hint">Je kräftiger das Grün, desto höher die Prämie; Rot steht für Verlust. Ein Monat läuft vom Cashflow-Montag (Montag nach dem 3. Freitag) bis zum Tag vor dem nächsten; gezählt wird nach Date In.</p>
+      <div style="overflow-x:auto"><table class="heatmap"><thead id="tableHeadMonat"></thead><tbody id="tableBodyMonat"></tbody></table></div>
+    </section>
+    <div class="disclaimer">
+      Hinweis: Der jüngste Monat läuft noch und ist deshalb mit den Vormonaten nicht direkt vergleichbar. Die Indexstände sind – anders als die Prämien – nicht live, sondern fest im Dashboard hinterlegt (Schlusskurse an den Cashflow-Montagen, letzter Stand 11.12.2026). Keine Anlageberatung.
     </div>
   </div>
 
@@ -2027,6 +2050,200 @@ function renderSaldoTable(data){
     </tr>`).join("");
 }
 
+/* ======================================================================
+   PRÄMIEN PRO MONAT (Stichtag = Cashflow-Montag)
+   ====================================================================== */
+const MONAT_START = { year: 2026, month: 7 };   // August 2026 (Monat 0-basiert)
+
+// Schlussstände S&P 500 / Nasdaq Composite. Nicht live – für neue Cashflow-Montage hier ergänzen.
+const INDEX_CLOSES = {
+  "2026-08-24": { spx: 7652.86, ndq: 25980.19 },
+  "2026-09-21": { spx: 7764.70, ndq: 27122.09 },
+  "2026-10-19": { spx: 7690.73, ndq: 26430.89 },
+  "2026-11-23": { spx: 7237.17, ndq: 24089.56 }
+};
+const INDEX_LATEST = { date: "2026-12-11", spx: 7066.17, ndq: 23587.96 };
+
+// Montag nach dem dritten Freitag des Monats
+function cashflowMonday(year, month){
+  const first = new Date(year, month, 1);
+  const thirdFriday = 1 + ((5 - first.getDay() + 7) % 7) + 14;
+  return new Date(year, month, thirdFriday + 3);
+}
+function isoDay(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+
+function computeMonthlyPremiums(trades, sel){
+  const now = new Date();
+  const periods = [];
+  for(let i = 0; ; i++){
+    const start = cashflowMonday(MONAT_START.year, MONAT_START.month + i);
+    if(start > now) break;
+    periods.push({ start, end: cashflowMonday(MONAT_START.year, MONAT_START.month + i + 1) });
+  }
+  const shown = periods.filter(p => sel === "all" || p.start.getFullYear() === sel);
+  const byTicker = {};
+  trades.forEach(t => {
+    if(!t.dateIn) return;
+    const i = shown.findIndex(p => t.dateIn >= p.start && t.dateIn < p.end);
+    if(i < 0) return;
+    if(!byTicker[t.ticker]) byTicker[t.ticker] = { t: t.ticker, values: shown.map(() => null), total: 0 };
+    const b = byTicker[t.ticker];
+    b.values[i] = (b.values[i] || 0) + t.gvNet;
+    b.total += t.gvNet;
+  });
+  const tickers = Object.values(byTicker).sort((a, b) => b.total - a.total);
+
+  // Zeitpunkte der X-Achse: je Cashflow-Monat, dazu der letzte Indexstand („bis heute“)
+  const points = shown.map(p => ({
+    label: p.start.toLocaleDateString("de-CH", { month: "short", year: "2-digit" }) + (now < p.end ? " (läuft)" : ""),
+    running: now < p.end,
+    day: p.start.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit", year: "numeric" }),
+    index: INDEX_CLOSES[isoDay(p.start)] || null
+  }));
+  const latest = new Date(INDEX_LATEST.date + "T00:00:00");
+  if(shown.length && latest > shown[shown.length - 1].start && (sel === "all" || latest.getFullYear() === sel)){
+    const day = latest.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit", year: "numeric" });
+    points.push({ label: "Stand " + day.slice(0, 6), day, index: INDEX_LATEST, extra: true });
+  }
+  return { points, months: shown.length, tickers };
+}
+
+let monatChart = null;
+let monatPending = null;
+const monatSelected = new Set();   // angeklickte Ticker
+
+const MONAT_COLORS = ["#3FB68B", "#5C8DE8", "#D96FC4", "#4FD1D9", "#A58BEB", "#FFFFFF", "#8BD450", "#B08968"];
+function monatColor(t){ return MONAT_COLORS[[...monatSelected].indexOf(t) % MONAT_COLORS.length]; }
+
+// Oben: ohne Auswahl die Gesamtprämie als Balken, mit Auswahl je Ticker eine Linie (eigene Skalierung)
+function drawMonatChart(){
+  const data = monatPending;
+  if(!data) return;
+  const box = document.getElementById("monatChartBox");
+  if(monatChart){ monatChart.destroy(); monatChart = null; }
+  if(!data.tickers.length){ box.innerHTML = '<div class="empty-hint">Noch keine Trades in diesem Zeitraum erfasst.</div>'; return; }
+  box.innerHTML = '<canvas></canvas>';
+
+  const base = INDEX_CLOSES["2026-08-24"];
+  const idxLine = (key, label, color, dash) => ({
+    type: "line", label, yAxisID: "y1", isIndex: true,
+    data: data.points.map(p => p.index ? (p.index[key] / base[key] - 1) * 100 : null),
+    raw: data.points.map(p => p.index ? p.index[key] : null),
+    borderColor: color, backgroundColor: color, borderWidth: 2, borderDash: dash,
+    pointStyle: "rectRot", pointRadius: 5, tension: 0, spanGaps: true, order: 0
+  });
+
+  const selected = data.tickers.filter(t => monatSelected.has(t.t));
+  let premiumSets;
+  if(selected.length){
+    premiumSets = selected.map(tk => ({
+      type: "line", label: tickerLabel(tk.t), yAxisID: "y",
+      data: data.points.map((p, j) => p.extra ? null : (tk.values[j] ?? 0)),   // Monat ohne Prämie = 0
+      borderColor: monatColor(tk.t), backgroundColor: monatColor(tk.t),
+      borderWidth: 3, pointRadius: 4, tension: 0, spanGaps: true, order: 1
+    }));
+  } else {
+    const sums = data.points.map((p, j) => p.extra ? null : data.tickers.reduce((s, t) => s + (t.values[j] || 0), 0));
+    premiumSets = [{
+      type: "bar", label: "Prämie gesamt", yAxisID: "y", data: sums,
+      // der laufende Monat ist unvollständig und wird blasser gezeichnet
+      backgroundColor: data.points.map(p => p.running ? "rgba(63,182,139,0.25)" : "rgba(63,182,139,0.85)"),
+      borderColor: "#3FB68B", borderWidth: data.points.map(p => p.running ? 2 : 0),
+      borderRadius: 4, maxBarThickness: 90, order: 2
+    }];
+  }
+
+  monatChart = new Chart(box.querySelector("canvas").getContext("2d"), {
+    type: "bar",
+    data: { labels: data.points.map(p => p.label), datasets: [...premiumSets, idxLine("spx", "S&P 500", "#FF4D4D", [8, 4]), idxLine("ndq", "Nasdaq", "#FFD93D", [3, 4])] },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { position: "bottom", labels: { color: "#C9D1D9", font: { family: "JetBrains Mono", size: 11 }, boxWidth: 18, padding: 12 } },
+        tooltip: { callbacks: {
+          title: items => data.points[items[0].dataIndex].day,
+          label: c => c.dataset.isIndex
+            ? c.dataset.label + ": " + c.dataset.raw[c.dataIndex].toLocaleString("de-CH") + " (" + (c.parsed.y >= 0 ? "+" : "") + c.parsed.y.toFixed(1) + "%)"
+            : c.dataset.label + ": " + fmt(c.parsed.y)
+        } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "#C9D1D9", font: { family: "JetBrains Mono", size: 11 } } },
+        y: { position: "left", beginAtZero: true, title: { display: true, text: "Prämie in $", color: "#8B949E" }, grid: { color: "#2A313C" }, ticks: { color: "#8B949E", font: { family: "JetBrains Mono", size: 11 }, callback: v => fmt(v) } },
+        y1: { position: "right", title: { display: true, text: "Index seit 24.08.2026 in %", color: "#8B949E" }, grid: { drawOnChartArea: false }, ticks: { color: "#8B949E", font: { family: "JetBrains Mono", size: 11 }, callback: v => (v > 0 ? "+" : "") + v + "%" } }
+      }
+    }
+  });
+}
+
+// kleine Verlaufslinie je Ticker (Monate ohne Trade zählen als 0)
+function monatSpark(values){
+  const pts = values.map((v, i) => ({ v: v ?? 0, i }));   // Monat ohne Prämie = 0
+  if(pts.length < 2) return "";
+  const lo = Math.min(0, ...pts.map(p => p.v)), hi = Math.max(1, ...pts.map(p => p.v));
+  const x = i => 3 + i * 74 / Math.max(values.length - 1, 1);
+  const y = v => 21 - (v - lo) / (hi - lo) * 18;
+  return `<svg width="80" height="24" aria-hidden="true"><polyline fill="none" stroke="#8B949E" stroke-width="1.5" points="${pts.map(p => x(p.i).toFixed(1) + "," + y(p.v).toFixed(1)).join(" ")}"/></svg>`;
+}
+
+// Unten: Heatmap Ticker × Monat
+function renderMonatHeatmap(){
+  const data = monatPending;
+  const head = document.getElementById("tableHeadMonat");
+  const body = document.getElementById("tableBodyMonat");
+  if(!data.tickers.length){
+    head.innerHTML = "";
+    body.innerHTML = '<tr><td class="empty-hint">Noch keine Trades in diesem Zeitraum erfasst.</td></tr>';
+    return;
+  }
+  const months = data.points.slice(0, data.months);
+  const all = data.tickers.flatMap(t => t.values).filter(v => v !== null);
+  const maxPos = Math.max(1, ...all), maxNeg = Math.max(1, ...all.map(v => -v));
+  const heat = v => v > 0 ? `rgba(63,182,139,${(0.08 + 0.72 * v / maxPos).toFixed(2)})`
+                  : v < 0 ? `rgba(217,105,95,${(0.25 + 0.6 * -v / maxNeg).toFixed(2)})` : "transparent";
+  const cell = v => v === null ? '<td class="num heat" style="color:var(--text-muted)">–</td>'
+                               : `<td class="num heat" style="background:${heat(v)};color:#fff">${fmt(v)}</td>`;
+  const right = 'style="text-align:right"';
+  head.innerHTML = "<tr><th>Symbol</th>" + months.map(m => `<th ${right}>${m.label}<br><small>ab ${m.day}</small></th>`).join("")
+    + `<th ${right}>Summe</th><th>Verlauf</th></tr>`;
+  const sums = months.map((m, i) => data.tickers.reduce((s, t) => s + (t.values[i] || 0), 0));
+  body.innerHTML = data.tickers.map(t => {
+    const on = monatSelected.has(t.t);
+    return `<tr class="heatrow${on ? " on" : ""}" data-heat="${t.t}" tabindex="0" role="button" aria-pressed="${on}">
+      <td style="${on ? "box-shadow:inset 4px 0 0 " + monatColor(t.t) : ""}">${tickerLabel(t.t)}</td>${t.values.map(cell).join("")}
+      <td class="num" style="font-weight:700;color:#fff">${fmt(t.total)}</td><td>${monatSpark(t.values)}</td></tr>`;
+  }).join("")
+    + `<tr><td><strong>Gesamt</strong></td>${sums.map(v => `<td class="num" style="font-weight:700">${fmt(v)}</td>`).join("")}<td class="num" style="font-weight:700;color:var(--accent)">${fmt(sums.reduce((a, b) => a + b, 0))}</td><td></td></tr>`;
+}
+
+function renderMonatTab(data){
+  monatPending = data;
+  if(document.getElementById("tab-monat").classList.contains("active")) drawMonatChart();
+  renderMonatHeatmap();
+}
+
+function toggleMonatTicker(ticker){
+  if(monatSelected.has(ticker)) monatSelected.delete(ticker); else monatSelected.add(ticker);
+  drawMonatChart();
+  renderMonatHeatmap();
+}
+document.addEventListener("click", e => {
+  const row = e.target.closest("[data-heat]");
+  if(row){ toggleMonatTicker(row.dataset.heat); return; }
+  if(e.target.closest("#monatReset")){ monatSelected.clear(); drawMonatChart(); renderMonatHeatmap(); }
+});
+document.addEventListener("keydown", e => {
+  const row = e.target.closest && e.target.closest("[data-heat]");
+  if(row && (e.key === "Enter" || e.key === " ")){
+    e.preventDefault();
+    const ticker = row.dataset.heat;
+    toggleMonatTicker(ticker);
+    document.querySelector(`[data-heat="${ticker}"]`)?.focus();
+  }
+});
+
 let sectorPieChart = null;
 function renderAllocationTab(alloc){
   const tjIssues = alloc.summary.startkapital - alloc.summary.heldTotal - alloc.summary.cspTotal - alloc.summary.nichtGebunden;
@@ -3198,6 +3415,7 @@ function renderAll(sel){
 
     renderBookTab(computeBookPnl(holdings, sectorMap));
     renderSaldoTab(computeSaldo(premiumData.stockData, holdings, sectorMap));
+    renderMonatTab(computeMonthlyPremiums(monthlyData.trades, sel));
 
     const wmComparison = computeWeeklyMonthlyComparison(monthlyData.trades);
     renderWeeklyMonthlyTab(wmComparison);
@@ -3238,6 +3456,7 @@ function activateTab(tabId){
   document.querySelectorAll(".tabbtn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
   document.querySelectorAll(".tabpanel").forEach(p => p.classList.toggle("active", p.id === tabId));
   if(tabId === "tab-saldo" && typeof drawSaldoChart === "function") drawSaldoChart();
+  if(tabId === "tab-monat" && typeof drawMonatChart === "function") drawMonatChart();
 }
 function showGroup(group){
   document.querySelectorAll(".groupbtn").forEach(b => b.classList.toggle("active", b.dataset.group === group));

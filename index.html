@@ -158,6 +158,17 @@
   .heatmap tr.heatrow{cursor:pointer;}
   .heatmap tr.heatrow:hover td:first-child,.heatmap tr.heatrow:focus-visible td:first-child,.heatmap tr.heatrow.on td:first-child{background:var(--surface-2);}
   .chartbox{position:relative;width:100%;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  @media(max-width:760px){.two{grid-template-columns:1fr;}}
+  .scen{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;}
+  .scen h3{font-size:13px;margin:0 0 10px;color:#fff;font-weight:600;}
+  .scen .line{display:flex;justify-content:space-between;gap:12px;font-family:'JetBrains Mono',monospace;font-size:13px;padding:4px 0;border-bottom:1px dashed var(--border);}
+  .scen .line.total{border-bottom:none;font-weight:700;color:#fff;padding-top:8px;}
+  .card.hl{border-color:var(--red);}
+  .card .foot{font-size:11px;color:var(--text-muted);margin-top:6px;}
+  .pill{white-space:nowrap;font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 6px;border-radius:4px;}
+  .pill.ok{color:var(--accent);border:1px solid var(--accent-dim);}
+  .pill.warn{color:var(--red);border:1px solid var(--red);}
   td.pos,span.pos{color:var(--accent);}
   td.neg,span.neg{color:var(--red);}
   .barrow .seg.premium{background:var(--accent);}
@@ -271,7 +282,7 @@
       <button class="tabbtn" data-group="ueberblick" data-tab="tab-monat">Prämien pro Monat</button>
       <button class="tabbtn" data-group="ueberblick" data-tab="tab-allokation">Kapitalallokation</button>
       <button class="tabbtn" data-group="ueberblick" data-tab="tab-buch">Buchgewinne/-verluste</button>
-      <button class="tabbtn" data-group="ueberblick" data-tab="tab-saldo">Prämien vs. Buchergebnis</button>
+      <button class="tabbtn" data-group="ueberblick" data-tab="tab-netto">Netto-Bilanz</button>
       <button class="tabbtn" data-group="analyse" data-tab="tab-weeklymonthly">Weekly vs. Monthly</button>
       <button class="tabbtn" data-group="analyse" data-tab="tab-delta">Delta-Performance</button>
       <button class="tabbtn" data-group="analyse" data-tab="tab-crosstab">Weekly/Monthly × Delta</button>
@@ -374,39 +385,62 @@
     </section>
 
     <div class="disclaimer">
-      Hinweis: Das Buchergebnis stammt direkt aus dem Journal (Tab „Aktien im Cashflowcycle", Spalte BB – im Sheet ggf. ausgeblendet) und ist ein Stichtagswert der aktuell gehaltenen Aktien. Bei „2026 + 2027" gilt der Stand des jüngsten Journals mit Daten. „Kurs (abgeleitet)" = ø-Einstieg + Buchergebnis ÷ Anzahl; „Rendite" = Buchergebnis ÷ Einstandswert. Keine Anlageberatung.
+      Hinweis: Das Buchergebnis stammt direkt aus dem Journal (Tab „Aktien im Cashflowcycle", Spalte BB – im Sheet ggf. ausgeblendet) und ist ein Stichtagswert der aktuell gehaltenen Aktien. Bei „2026 + 2027" gilt der Stand des jüngsten Journals mit Daten. <strong>Fehlt eine Aktie in dieser Übersicht</strong>, ist sie derzeit nicht im Bestand: Wer nur Optionen auf sie gehandelt hat (Prämien erscheinen im Tab „Prämieneinnahmen"), deren Puts aber nicht eingebucht wurden oder bei denen die Aktien bereits abgegeben wurden, hat kein Buchergebnis. Sobald Aktien eingebucht und in „Aktien im Cashflowcycle" eingetragen sind, erscheinen sie hier automatisch. „Kurs (abgeleitet)" = ø-Einstieg + Buchergebnis ÷ Anzahl; „Rendite" = Buchergebnis ÷ Einstandswert. Keine Anlageberatung.
       <br><br>
       <strong>*</strong> = laut Fundamentalanalyse kritisch. <strong>**</strong> = ETF bzw. nicht in der Fundamentalanalyse-Watchlist.
     </div>
   </div>
 
   <!-- ============ TAB: PRÄMIEN VS. BUCHERGEBNIS ============ -->
-  <div class="tabpanel" id="tab-saldo">
-    <div class="cards" id="saldoCards"></div>
+  <div class="tabpanel" id="tab-netto">
+    <div class="empty-hint" id="nettoEmpty" hidden>Noch keine Daten im Sheet erfasst.</div>
+    <div id="nettoBody">
+    <div class="cards" id="nettoCards"></div>
 
     <section>
-      <h2>Einnahmen, Buchergebnis und Saldo pro Aktie/ETF <span class="tag">sortiert nach Saldo</span></h2>
-      <p class="hint">Saldo = Einnahmen (Prämien netto + Investment-G/V + Overnight, wie im Tab „Prämieneinnahmen") + Buchergebnis der gehaltenen Aktien. Ein negativer Saldo bedeutet: Die bisherigen Einnahmen reichen für diese Aktie nicht, um den Buchverlust auszugleichen.</p>
-      <div class="chartbox" id="saldoChartBox"><canvas id="saldoChart"></canvas></div>
+      <h2>Von brutto zu netto <span class="tag" id="nettoStand"></span></h2>
+      <p class="hint" id="bridgeHint"></p>
+      <div class="chartbox" id="bridgeBox" style="height:340px"></div>
     </section>
 
     <section>
-      <h2>Detailtabelle</h2>
-      <table>
-        <thead>
-          <tr><th>Symbol</th><th>Sektor</th><th style="text-align:right">Prämie (netto)</th><th style="text-align:right">Investment G/V</th><th style="text-align:right">Overnight</th><th style="text-align:right">Einnahmen</th><th style="text-align:right">Buchergebnis</th><th style="text-align:right">Saldo</th><th style="text-align:right">Einnahmen decken Buchverlust</th></tr>
-        </thead>
-        <tbody id="tableBodySaldo"></tbody>
-      </table>
+      <h2>Netto je Basiswert <span class="tag">Einnahmen + Buchergebnis · sortiert nach Netto</span></h2>
+      <p class="hint" id="nettoBarsHint"></p>
+      <p class="legend">
+        <span class="item"><span class="swatch loss"></span>Netto negativ</span>
+        <span class="item"><span class="swatch premium"></span>Netto positiv</span>
+      </p>
+      <div class="barlist" id="nettoBars"></div>
+    </section>
+
+    <section>
+      <h2>Bestand im Detail <span class="tag">Gap-Test nach Falks 2-%-Regel</span></h2>
+      <p class="hint" id="gapHint"></p>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>Ticker</th><th class="num">Hebel</th><th class="num">Stück</th><th class="num">ø Einstieg</th><th class="num">Kurs</th><th class="num">Δ %</th><th class="num">Marktwert</th><th class="num">Buchergebnis</th><th class="num">Erholung nötig</th><th class="num">Gap-Verlust</th><th class="num">Max. Marktwert</th><th>Status</th></tr></thead>
+        <tbody id="tableHold"></tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2>Klumpenrisiko <span class="tag">Marktwert + Put-Strikes, hebelgewichtet</span></h2>
+      <p class="hint">Notional = Marktwert des Bestands plus Strike × 100 der offenen Puts. Hebelgewichtet zählen 3x-Produkte dreifach, 2x doppelt. Die gestrichelte Linie bei 30 % ist Falks vorgeschlagene Cluster-Obergrenze.</p>
+      <div class="chartbox" id="clusterBox" style="height:340px"></div>
+    </section>
+
+    <section>
+      <h2>Steuer-Szenario <span class="tag">stark vereinfacht · keine Steuerberatung</span></h2>
+      <p class="hint">Die Prämien sind realisiert und damit steuerpflichtig. Die Buchverluste zählen steuerlich erst, wenn sie realisiert werden, und dann je nach Topf: Verluste aus Einzelaktien sind nur mit Aktiengewinnen verrechenbar. Rechnung in USD mit 26,375 % (25 % + Soli), ohne Sparerpauschbetrag, Kirchensteuer und EUR-Umrechnung.</p>
+      <div class="two" id="taxBox"></div>
     </section>
 
     <div class="disclaimer">
-      Hinweis: Einnahmen = Spalte „Gesamt" aus dem Tab „Prämieneinnahmen" (im gewählten Jahr bzw. in beiden Jahren zusammen). Das Buchergebnis ist der Stichtagswert der aktuell gehaltenen Aktien (Tab „Buchgewinne/-verluste"). Aktien ohne aktuellen Bestand haben ein Buchergebnis von 0 – ihre Einnahmen zählen voll in den Saldo. „Einnahmen decken Buchverlust" = Einnahmen ÷ Buchverlust, nur bei Aktien im Minus. Keine Anlageberatung.
+      Quelle: Tab „Monthly &amp; Weekly" (Einnahmen, offene Puts samt aktuellem Kurs), Tab „Aktien im Cashflowcycle" (Anzahl, ø-Einstieg, Buchergebnis aus Spalte BB) und Tab „Bilanz" (Kapital). Das Eigenkapital ergibt sich als Kapital minus realisierte Einnahmen. Das Zuteilungsrisiko rechnet (Strike − Kurs) × Anzahl × 100 für alle offenen Puts im Geld, die Prämie ist bereits in den Einnahmen enthalten. Hebel (aus dem Sektortext, Ergänzungen im Skript) und Cluster-Zuordnung sind eigene Einteilungen, keine Korrelationsrechnung. Gap-Annahmen und 2-%-Budget aus Falk Weises Parameter-Rechner. Das Steuer-Szenario ist eine grobe Orientierung, die Topf-Zuordnung von Hebel-ETFs ist offen: Bitte mit Steuerberatung klären. Keine Anlageberatung.
       <br><br>
       <strong>*</strong> = laut Fundamentalanalyse kritisch. <strong>**</strong> = ETF bzw. nicht in der Fundamentalanalyse-Watchlist.
     </div>
+    </div>
   </div>
-
   <!-- ============ TAB: ANDIENUNGS-ANALYSE ============ -->
   <div class="tabpanel" id="tab-andienung">
     <p class="sub" style="margin-bottom:20px;">Wie viele Puts wurden bislang zu welchem Delta eingebucht, und wie schnell werden die dadurch übernommenen Aktien/ETFs wieder über Covered Calls verkauft?</p>
@@ -1081,6 +1115,7 @@ async function loadMonthlyWeekly(year){
     fees:         [14, /^gebühren/],
     gvNet:        [15, /^gewinn \/ verlust option/],
     renditeOption:[16, /^rendite % option/],
+    currentPrice: [12, /^aktueller preis/],
     assign:       [19, /^put: eingebucht/],
     verkaufspreis:[20, /^aktienverkaufspreis/],
     gvInvestment: [21, /^gewinn \/ verlust investment/],
@@ -1135,6 +1170,7 @@ async function loadMonthlyWeekly(year){
       strike: num(get(r, "strike")),
       anzahl: num(get(r, "anzahl")),
       premiumPrice: num(get(r, "premiumPrice")),
+      currentPrice: get(r, "currentPrice") !== null ? num(get(r, "currentPrice")) : null,   // aktueller Kurs des Basiswerts (TJ 3.0)
       fees: num(get(r, "fees")),
       gvNet: num(gvNetRaw),                   // Gewinn/Verlust Option
       renditeOption: rendOptRaw !== null ? num(rendOptRaw) * 100 : null,   // als Dezimalbruch gespeichert
@@ -1399,7 +1435,7 @@ function computeOpenCSPReserves(trades, today, sectorMap){
     const reserve = t.strike * 100 * t.anzahl;
     if(!byTicker[t.ticker]) byTicker[t.ticker] = { ticker: t.ticker, sektor: lookupSector(sectorMap, t.ticker), reserve: 0, contracts: [] };
     byTicker[t.ticker].reserve += reserve;
-    byTicker[t.ticker].contracts.push({ strike: t.strike, anzahl: t.anzahl, dateOut: t.dateOut });
+    byTicker[t.ticker].contracts.push({ strike: t.strike, anzahl: t.anzahl, dateOut: t.dateOut, kurs: t.currentPrice });
   });
   return byTicker;
 }
@@ -1902,7 +1938,7 @@ function renderDivergingBars(container, items, nameKey, wide){
       ? `<div class="pos" style="left:${zero}%;width:${w}%"></div>`
       : `<div class="neg" style="left:${zero - w}%;width:${w}%"></div>`;
     container.innerHTML += `
-      <div class="barrow${wide ? " barrow-wide" : ""}">
+      <div class="barrow${wide ? " barrow-wide" : ""}"${d.tip ? ` title="${d.tip}"` : ""}>
         <div class="name">${label}</div>
         <div class="track div"><div class="zero" style="left:${zero}%"></div>${bar}</div>
         <div class="val" style="color:${d.buch >= 0 ? "var(--accent)" : "var(--red)"}">${signed(d.buch)}</div>
@@ -1941,113 +1977,228 @@ function renderBookTab(data){
     </tr>`).join("");
 }
 
-function computeSaldo(stockData, holdings, sectorMap){
+/* ======================================================================
+   NETTO-BILANZ: realisierte Einnahmen minus Buchverluste im Bestand, Gap-Test,
+   Klumpenrisiko und Steuer-Szenario (übernommen aus dem privaten Dashboard)
+   ====================================================================== */
+const NB_TAX = 0.26375;                         // 25 % + Soli
+const NB_GAP = { 3: 0.40, 2: 0.30, 1: 0.20 };   // Gap-Annahme über Nacht je Hebel
+const NB_BUDGET = 0.02;                         // ein Gap darf höchstens 2 % des Depots kosten
+const NB_CLUSTER_CAP = 30;                      // Cluster-Obergrenze in %
+// Hebel steht meist im Sektortext („…, 3x)“); wo nicht, hier ergänzen
+const NB_LEV_OVERRIDE = { UPRO: 3, TQQQ: 3, KORU: 3 };
+// eigene Cluster-Einteilung (keine Korrelationsrechnung); alles andere fällt auf den Sektor zurück
+const NB_CLUSTER = {
+  SOXL: "Halbleiter / KI", MU: "Halbleiter / KI", NVDL: "Halbleiter / KI", IREN: "Halbleiter / KI", AMD: "Halbleiter / KI",
+  AGQ: "Edelmetalle / Minen", NUGT: "Edelmetalle / Minen", GDX: "Edelmetalle / Minen", HL: "Edelmetalle / Minen",
+  TQQQ: "Index (Nasdaq / S&P)", UPRO: "Index (Nasdaq / S&P)", KORU: "Südkorea (3x)",
+  DPST: "Regionalbanken / Finanz", SOFI: "Regionalbanken / Finanz", BE: "Bloom Energy"
+};
+
+function nbLeverage(ticker, sektor){
+  if(NB_LEV_OVERRIDE[ticker]) return NB_LEV_OVERRIDE[ticker];
+  const m = /(\d)x/i.exec(sektor || "");
+  return m ? Math.min(3, Math.max(1, +m[1])) : 1;
+}
+function nbCluster(ticker, sektor){
+  if(NB_CLUSTER[ticker]) return NB_CLUSTER[ticker];
+  const c = (sektor || "").replace(/^ETF\s+(hauptsächlich|mixed)\s*[–-]?\s*/i, "").replace(/\s*\(.*?\)/g, "").replace(/^Schwerpunkte:\s*/i, "").trim();
+  return c || "Sonstige";
+}
+const nbPct = (v, d = 1) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d }) + "%";
+
+function computeNetto(premiumData, holdings, cspByTicker, sectorMap, kapital){
+  const s = premiumData.summary;
+
+  // Bestand: Anzahl, ø-Einstieg und Buchergebnis (Spalte BB); Marktwert = Einstandswert + Buchergebnis
   const by = {};
-  stockData.forEach(d => { by[d.t] = { t: d.t, sektor: d.sektor, premium: d.premium, invest: d.invest, overnight: d.overnight, einnahmen: d.total, buch: 0 }; });
   holdings.forEach(h => {
     if(h.buch === null || h.buch === undefined) return;
-    if(!by[h.name]) by[h.name] = { t: h.name, sektor: lookupSector(sectorMap, h.name), premium: 0, invest: 0, overnight: 0, einnahmen: 0, buch: 0 };
-    by[h.name].buch += h.buch;
+    const b = by[h.name] || (by[h.name] = { t: h.name, sektor: lookupSector(sectorMap, h.name), anzahl: 0, ak: 0, bv: 0 });
+    b.anzahl += h.anzahl; b.ak += h.wert; b.bv += h.buch;
   });
-  const rows = Object.values(by).map(r => ({
-    ...r,
-    saldo: r.einnahmen + r.buch,
-    deckung: r.buch < 0 ? r.einnahmen / -r.buch * 100 : null
-  })).sort((a, b) => b.saldo - a.saldo);
-  const einnahmen = rows.reduce((t, r) => t + r.einnahmen, 0);
-  const buch = rows.reduce((t, r) => t + r.buch, 0);
-  const verluste = rows.filter(r => r.buch < 0).reduce((t, r) => t + r.buch, 0);
+  const hold = Object.values(by).filter(h => h.anzahl > 0).map(h => {
+    const mw = h.ak + h.bv;
+    return { ...h, lev: nbLeverage(h.t, h.sektor), mw, einstand: h.ak / h.anzahl, kurs: mw / h.anzahl };
+  }).sort((a, b) => a.bv - b.bv);
+
+  const buch = hold.reduce((t, h) => t + h.bv, 0);
+  const marktwert = hold.reduce((t, h) => t + h.mw, 0);
+  const einnahmen = s.gesamt;
+  const netto = einnahmen + buch;
+  const hasKapital = kapital > 0;
+  const eigenkapital = hasKapital ? kapital - einnahmen : null;   // Kapital laut Bilanz minus erwirtschaftete Einnahmen
+  const depotNetto = hasKapital ? kapital + buch : null;
+
+  // Offene Puts: Zuteilungsrisiko = (Strike − aktueller Kurs) × Anzahl × 100 für Puts im Geld
+  const puts = [];
+  Object.values(cspByTicker).forEach(c => c.contracts.forEach(k => puts.push({ t: c.ticker, sektor: c.sektor, strike: k.strike, anzahl: k.anzahl, kurs: k.kurs, dateOut: k.dateOut })));
+  puts.forEach(p => {
+    p.lev = nbLeverage(p.t, p.sektor);
+    p.itm = (p.kurs > 0 && p.strike > p.kurs) ? (p.strike - p.kurs) * p.anzahl * 100 : 0;
+  });
+  const zuteil = puts.reduce((t, p) => t + p.itm, 0);
+  const itmPuts = puts.filter(p => p.itm > 0);
+  const itmTickers = [...new Set(itmPuts.map(p => p.t))];
+  const itmDate = itmPuts.map(p => p.dateOut).filter(Boolean).sort((a, b) => a - b)[0] || null;
+
+  // Netto je Basiswert
+  const bvBy = Object.fromEntries(hold.map(h => [h.t, h.bv]));
+  const perTicker = premiumData.stockData.map(d => ({ t: d.t, ein: d.total, bv: bvBy[d.t] || 0 }));
+  hold.forEach(h => { if(!perTicker.some(x => x.t === h.t)) perTicker.push({ t: h.t, ein: 0, bv: h.bv }); });
+  perTicker.forEach(x => { x.buch = x.ein + x.bv; x.tip = "Einnahmen " + fmt(x.ein) + " · Buchergebnis " + signed(x.bv); });
+  perTicker.sort((a, b) => a.buch - b.buch);
+
+  // Klumpenrisiko: Marktwert + Put-Strikes, hebelgewichtet
+  const cl = {};
+  const addCl = (t, sektor, v, lev) => { const k = nbCluster(t, sektor); const x = cl[k] || (cl[k] = { k, n: 0, w: 0 }); x.n += v; x.w += v * lev; };
+  hold.forEach(h => addCl(h.t, h.sektor, h.mw, h.lev));
+  puts.forEach(p => addCl(p.t, p.sektor, p.strike * 100 * p.anzahl, p.lev));
+  const clusters = Object.values(cl).sort((a, b) => b.w - a.w);
+
+  // Steuer-Szenario: Aktienverluste (Einzelaktien ohne Hebel) nur im Aktientopf verrechenbar
+  const isEtf = h => ETF_TICKERS.has(h.t) || h.lev > 1;
+  const bvAktien = hold.filter(h => !isEtf(h)).reduce((t, h) => t + h.bv, 0);
+  const bvEtf = buch - bvAktien;
+  const steuerA = Math.max(0, einnahmen) * NB_TAX;
+  const steuerB = Math.max(0, einnahmen + bvEtf) * NB_TAX;
+
   return {
-    rows,
-    summary: {
-      einnahmen, buch, saldo: einnahmen + buch, verluste,
-      positiv: rows.filter(r => r.saldo > 0).length,
-      negativ: rows.filter(r => r.saldo < 0).length,
-      deckung: verluste < 0 ? einnahmen / -verluste * 100 : null
-    }
+    s, hold, buch, marktwert, einnahmen, netto, kapital: hasKapital ? kapital : null, eigenkapital, depotNetto,
+    puts, zuteil, itmTickers, itmDate, perTicker, clusters, bvAktien, bvEtf, steuerA, steuerB,
+    restVortrag: Math.min(0, einnahmen + bvEtf)
   };
 }
 
-let saldoChart = null;
-function renderSaldoTab(data){
-  const s = data.summary;
-  const colorOf = v => v >= 0 ? "accent" : "";
-  const styleOf = v => v < 0 ? "color:var(--red)" : "";
-  document.getElementById("saldoCards").innerHTML = `
-    <div class="card"><div class="label">Einnahmen gesamt (netto)</div><div class="value accent">${fmt(s.einnahmen)}</div></div>
-    <div class="card"><div class="label">Buchergebnis gesamt</div><div class="value ${colorOf(s.buch)}" style="${styleOf(s.buch)}">${signed(s.buch)}</div></div>
-    <div class="card"><div class="label">Saldo</div><div class="value ${colorOf(s.saldo)}" style="${styleOf(s.saldo)}">${signed(s.saldo)}</div></div>
-    <div class="card"><div class="label">Aktien mit Saldo im Plus / Minus</div><div class="value blue">${s.positiv} / ${s.negativ}</div></div>
-    <div class="card"><div class="label">Einnahmen decken Buchverluste zu</div><div class="value amber">${s.deckung === null ? "–" : s.deckung.toLocaleString("de-CH", { maximumFractionDigits: 0 }) + "%"}</div></div>
-  `;
+let nettoChartBridge = null, nettoChartCluster = null, nettoPending = null;
 
-  const tbody = document.getElementById("tableBodySaldo");
-  const box = document.getElementById("saldoChartBox");
-  if(saldoChart){ saldoChart.destroy(); saldoChart = null; }
-  if(!data.rows.length){
-    tbody.innerHTML = '<tr><td colspan="9" class="empty-hint">Noch keine Daten im Sheet erfasst.</td></tr>';
-    box.innerHTML = '<div class="empty-hint">Noch keine Daten im Sheet erfasst.</div>';
-    return;
-  }
-  // Zeichnen erst, wenn der Tab sichtbar ist (in einem verborgenen Tab hat die Zeichenfläche Größe 0)
-  saldoPending = data;
-  if(document.getElementById("tab-saldo").classList.contains("active")) drawSaldoChart();
-  renderSaldoTable(data);
+function renderNettoTab(d){
+  nettoPending = d;
+  const empty = !d.hold.length && !d.einnahmen;
+  document.getElementById("nettoEmpty").hidden = !empty;
+  document.getElementById("nettoBody").hidden = empty;
+  if(empty) return;
+
+  const col = v => v < 0 ? "var(--red)" : "var(--accent)";
+  const dateTxt = d.itmDate ? d.itmDate.toLocaleDateString("de-CH", { day: "2-digit", month: "2-digit" }) : null;
+  document.getElementById("nettoCards").innerHTML = `
+    <div class="card"><div class="label">Realisierte Einnahmen</div><div class="value accent">+${fmt(d.einnahmen)}</div><div class="foot">Prämien, Investment-G/V, Overnight</div></div>
+    <div class="card"><div class="label">Buchergebnis Bestand</div><div class="value" style="color:${col(d.buch)}">${signed(d.buch)}</div><div class="foot">${d.hold.length} Positionen, Marktwert ${fmt(d.marktwert)}</div></div>
+    <div class="card ${d.netto < 0 ? "hl" : ""}"><div class="label">Netto-Bilanz</div><div class="value" style="color:${col(d.netto)}">${signed(d.netto)}</div><div class="foot">vor Steuern</div></div>
+    <div class="card"><div class="label">Netto auf Eigenkapital</div><div class="value" style="color:${col(d.netto)}">${d.eigenkapital > 0 ? nbPct(d.netto / d.eigenkapital * 100) : "–"}</div><div class="foot">${d.eigenkapital > 0 ? "Journal brutto: +" + nbPct(d.einnahmen / d.eigenkapital * 100) : "Kapital laut Bilanz nicht verfügbar"}</div></div>
+    <div class="card"><div class="label">Zuteilungsrisiko${dateTxt ? " " + dateTxt : ""}</div><div class="value amber">${d.zuteil ? "-" + fmt(d.zuteil) : "–"}</div><div class="foot">${d.itmTickers.length ? "Puts im Geld: " + d.itmTickers.slice(0, 5).join(", ") + (d.itmTickers.length > 5 ? " …" : "") : "keine offenen Puts im Geld"}</div></div>`;
+
+  document.getElementById("nettoStand").textContent = "Stand " + new Date().toLocaleDateString("de-CH");
+  document.getElementById("bridgeHint").textContent =
+    "Was wirklich verfügbar ist: realisierte Einnahmen minus Kursverluste im Bestand. Die letzten beiden Balken zeigen, was zusätzlich droht, wenn die offenen Puts im Geld eingebucht werden"
+    + (d.itmTickers.length ? " (" + d.itmTickers.join(", ") + ")" : "") + ", und die Steuer auf die realisierten Einnahmen, falls die Buchverluste nicht realisiert werden.";
+
+  // Netto je Basiswert
+  const worst = d.perTicker.slice(0, 2).filter(x => x.buch < 0).map(x => x.t);
+  document.getElementById("nettoBarsHint").textContent =
+    "Grün = Prämien und Gewinne haben mehr eingebracht, als der Bestand heute im Minus liegt. Rot = der Kursverlust frisst die Prämien auf."
+    + (worst.length ? " Die größten Netto-Verlierer sind " + worst.join(" und ") + "." : "") + " Ein Tooltip auf dem Balken zeigt Einnahmen und Buchergebnis.";
+  renderDivergingBars(document.getElementById("nettoBars"), d.perTicker, "t", false);
+
+  // Bestand im Detail (Gap-Test)
+  const dn = d.depotNetto;
+  const budget = dn > 0 ? dn * NB_BUDGET : null;
+  document.getElementById("gapHint").innerHTML =
+    "Gap-Szenario über Nacht: 3x-ETF −40 %, 2x-ETF −30 %, Aktie −20 %. Bezug ist der <b>Depotwert netto</b> (Kapital minus Buchverlust" + (dn > 0 ? ", " + fmt(dn) : "")
+    + "), weil das das tatsächlich vorhandene Geld ist. Grenze: Ein Gap darf höchstens 2 % des Depots kosten. „Erholung nötig“ = Kursanstieg, bis der Einstand wieder erreicht ist. Der Kurs ist aus dem Buchergebnis abgeleitet (ø-Einstieg + Buchergebnis ÷ Anzahl).";
+  const gapAll = d.hold.reduce((t, h) => t + h.mw * NB_GAP[h.lev], 0);
+  const px = v => "$" + v.toLocaleString("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  document.getElementById("tableHold").innerHTML = d.hold.map(h => {
+    const gap = h.mw * NB_GAP[h.lev];
+    const maxMW = budget ? budget / NB_GAP[h.lev] : null;
+    const over = maxMW !== null && h.mw > maxMW;
+    const rec = (h.einstand / h.kurs - 1) * 100;
+    const c = col(h.bv);
+    return `<tr><td>${tickerLabel(h.t)}</td><td class="num">${h.lev}x</td><td class="num">${h.anzahl.toLocaleString("de-CH")}</td>
+      <td class="num">${px(h.einstand)}</td><td class="num">${px(h.kurs)}</td>
+      <td class="num" style="color:${c}">${nbPct((h.kurs / h.einstand - 1) * 100)}</td>
+      <td class="num">${fmt(h.mw)}</td><td class="num" style="color:${c}">${signed(h.bv)}</td>
+      <td class="num">${rec > 0 ? "+" + nbPct(rec, 0) : "–"}</td>
+      <td class="num">${dn > 0 ? nbPct(gap / dn * 100) : "–"}</td><td class="num">${maxMW !== null ? fmt(maxMW) : "–"}</td>
+      <td>${maxMW === null ? "–" : `<span class="pill ${over ? "warn" : "ok"}">${over ? "über Budget" : "im Budget"}</span>`}</td></tr>`;
+  }).join("") + `<tr><td colspan="6" class="name">Summe Bestand</td><td class="num" style="font-weight:700;color:#fff">${fmt(d.marktwert)}</td>
+    <td class="num" style="font-weight:700;color:${col(d.buch)}">${signed(d.buch)}</td><td></td>
+    <td class="num" style="font-weight:700">${dn > 0 ? nbPct(gapAll / dn * 100) : "–"}</td><td colspan="2" class="name">alle Gaps gleichzeitig</td></tr>`;
+
+  // Steuer-Szenario
+  document.getElementById("taxBox").innerHTML = `
+    <div class="scen"><h3>A · Buchverluste bleiben liegen</h3>
+      <div class="line"><span>Realisierte Einnahmen</span><span>${signed(d.einnahmen)}</span></div>
+      <div class="line"><span>Steuer 26,375 %</span><span style="color:var(--amber)">${fmt(-d.steuerA)}</span></div>
+      <div class="line"><span>Buchergebnis (unrealisiert)</span><span style="color:${col(d.buch)}">${signed(d.buch)}</span></div>
+      <div class="line total"><span>Netto nach Steuer</span><span style="color:${col(d.netto - d.steuerA)}">${signed(d.netto - d.steuerA)}</span></div>
+      <p class="hint" style="margin:10px 0 0">Prämien voll versteuert, die Verluste bringen keine Entlastung.</p></div>
+    <div class="scen"><h3>B · Verluste realisiert, ETF-Verluste verrechenbar</h3>
+      <div class="line"><span>Realisierte Einnahmen</span><span>${signed(d.einnahmen)}</span></div>
+      <div class="line"><span>ETF-/Hebel-Ergebnis</span><span style="color:${col(d.bvEtf)}">${signed(d.bvEtf)}</span></div>
+      <div class="line"><span>Aktien-Ergebnis → Aktientopf</span><span style="color:${col(d.bvAktien)}">${signed(d.bvAktien)}</span></div>
+      <div class="line"><span>Steuer</span><span style="color:var(--amber)">${fmt(-d.steuerB)}</span></div>
+      <div class="line total"><span>Netto nach Steuer</span><span style="color:${col(d.netto - d.steuerB)}">${signed(d.netto - d.steuerB)}</span></div>
+      <p class="hint" style="margin:10px 0 0">Verlustvortrag sonstiger Topf ${fmt(d.restVortrag)}, Aktientopf ${signed(d.bvAktien)}. Differenz zu A: <b style="color:var(--amber)">${fmt(d.steuerA - d.steuerB)}</b>. Gilt nur, wenn die Hebel-ETFs steuerlich als sonstige Kapitalerträge verrechenbar sind (offen).</p></div>`;
+
+  if(document.getElementById("tab-netto").classList.contains("active")) drawNettoCharts();
 }
 
-let saldoPending = null;
-function drawSaldoChart(){
-  const data = saldoPending;
-  if(!data || !data.rows.length) return;
-  const box = document.getElementById("saldoChartBox");
-  if(saldoChart){ saldoChart.destroy(); saldoChart = null; }
-  box.innerHTML = '<canvas id="saldoChart"></canvas>';
-  box.style.height = (data.rows.length * 46 + 70) + "px";
+// Diagramme erst zeichnen, wenn der Tab sichtbar ist (verborgen hat die Zeichenfläche Größe 0)
+function drawNettoCharts(){
+  const d = nettoPending;
+  if(!d || (!d.hold.length && !d.einnahmen)) return;
+  if(nettoChartBridge){ nettoChartBridge.destroy(); nettoChartBridge = null; }
+  if(nettoChartCluster){ nettoChartCluster.destroy(); nettoChartCluster = null; }
+  const mono = { family: "JetBrains Mono", size: 11 };
 
-  const labels = data.rows.map(r => tickerLabel(r.t));
-  saldoChart = new Chart(document.getElementById("saldoChart").getContext("2d"), {
+  // Brücke von brutto zu netto (schwebende Balken)
+  const steps = [
+    ["Prämien", d.s.praemien, "d"], ["Investment-G/V", d.s.investGV, "d"], ["Overnight", d.s.overnight, "d"],
+    ["Brutto", null, "t"], ["Buchergebnis", d.buch, "d"], ["Netto", null, "t"],
+    ["ITM-Puts", -d.zuteil, "d"], ["Steuer*", -d.steuerA, "d"], ["Netto worst", null, "t"]
+  ].filter(s => s[2] === "t" || s[1] !== 0);
+  let run = 0; const bars = [], cols = [];
+  steps.forEach(([l, v, k]) => {
+    if(k === "t"){ bars.push([0, run]); cols.push(run >= 0 ? "#5C8DE8" : "#D9695F"); }
+    else { bars.push([run, run + v]); cols.push(v >= 0 ? "#3FB68B" : (l === "Steuer*" || l === "ITM-Puts" ? "#D9A441" : "#D9695F")); run += v; }
+  });
+  document.getElementById("bridgeBox").innerHTML = "<canvas></canvas>";
+  nettoChartBridge = new Chart(document.querySelector("#bridgeBox canvas").getContext("2d"), {
     type: "bar",
-    data: {
-      labels,
-      datasets: [
-        { label: "Einnahmen", data: data.rows.map(r => r.einnahmen), backgroundColor: "#3FB68B", borderRadius: 3 },
-        { label: "Buchergebnis", data: data.rows.map(r => r.buch), backgroundColor: "#D9695F", borderRadius: 3 },
-        { label: "Saldo", data: data.rows.map(r => r.saldo), backgroundColor: "#5C8DE8", borderRadius: 3 }
-      ]
-    },
+    data: { labels: steps.map(s => s[0]), datasets: [{ data: bars, backgroundColor: cols, borderRadius: 4, barPercentage: 0.7 }] },
     options: {
-      indexAxis: "y",
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: "index", intersect: false },
-      plugins: {
-        legend: { position: "bottom", labels: { color: "#C9D1D9", font: { family: "Inter", size: 12 }, padding: 14 } },
-        tooltip: { callbacks: { label: c => c.dataset.label + ": " + signed(c.parsed.x) } }
-      },
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => { const [a, b] = c.raw; return steps[c.dataIndex][2] === "t" ? "Stand: " + signed(b) : signed(b - a); } } } },
       scales: {
-        x: { grid: { color: "#2A313C" }, ticks: { color: "#8B949E", font: { family: "JetBrains Mono", size: 11 }, callback: v => fmt(v) } },
-        y: { grid: { display: false }, ticks: { color: "#C9D1D9", font: { family: "JetBrains Mono", size: 12 } } }
+        x: { grid: { display: false }, ticks: { color: "#C9D1D9", font: { family: "Inter", size: 11 } } },
+        y: { grid: { color: "#2A313C" }, ticks: { color: "#8B949E", font: mono, callback: v => fmt(v) } }
       }
     }
   });
-}
 
-function renderSaldoTable(data){
-  const tbody = document.getElementById("tableBodySaldo");
-  const cls = v => v >= 0 ? "pos" : "neg";
-  const dash = v => v !== 0 ? fmt(v) : "–";
-  tbody.innerHTML = data.rows.map(r => `
-    <tr>
-      <td>${tickerLabel(r.t)}</td>
-      <td class="name">${r.sektor}</td>
-      <td class="num">${dash(r.premium)}</td>
-      <td class="num">${dash(r.invest)}</td>
-      <td class="num">${dash(r.overnight)}</td>
-      <td class="num" style="font-weight:700;color:#fff">${fmt(r.einnahmen)}</td>
-      <td class="num ${cls(r.buch)}">${r.buch !== 0 ? signed(r.buch) : "–"}</td>
-      <td class="num ${cls(r.saldo)}" style="font-weight:700">${signed(r.saldo)}</td>
-      <td class="num">${r.deckung === null ? "–" : r.deckung.toLocaleString("de-CH", { maximumFractionDigits: 0 }) + "%"}</td>
-    </tr>`).join("");
+  // Klumpenrisiko
+  const sumN = d.clusters.reduce((t, c) => t + c.n, 0) || 1, sumW = d.clusters.reduce((t, c) => t + c.w, 0) || 1;
+  document.getElementById("clusterBox").innerHTML = "<canvas></canvas>";
+  nettoChartCluster = new Chart(document.querySelector("#clusterBox canvas").getContext("2d"), {
+    type: "bar",
+    data: {
+      labels: d.clusters.map(c => c.k),
+      datasets: [
+        { label: "Anteil am Notional", data: d.clusters.map(c => c.n / sumN * 100), backgroundColor: "#5C8DE8", borderRadius: 3 },
+        { label: "Anteil hebelgewichtet", data: d.clusters.map(c => c.w / sumW * 100), backgroundColor: "#D9695F", borderRadius: 3 },
+        { type: "line", label: "Obergrenze " + NB_CLUSTER_CAP + " %", data: d.clusters.map(() => NB_CLUSTER_CAP), borderColor: "#D9A441", borderDash: [6, 4], pointRadius: 0, borderWidth: 1.5 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom", labels: { color: "#C9D1D9", font: { family: "Inter", size: 12 } } }, tooltip: { callbacks: { label: c => c.dataset.label + ": " + c.parsed.y.toFixed(1) + "%" } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: "#C9D1D9", font: { family: "Inter", size: 11 } } },
+        y: { suggestedMax: 60, grid: { color: "#2A313C" }, ticks: { color: "#8B949E", font: mono, callback: v => v + "%" } }
+      }
+    }
+  });
 }
 
 /* ======================================================================
@@ -3414,7 +3565,7 @@ function renderAll(sel){
     renderAllocationTab(alloc);
 
     renderBookTab(computeBookPnl(holdings, sectorMap));
-    renderSaldoTab(computeSaldo(premiumData.stockData, holdings, sectorMap));
+    renderNettoTab(computeNetto(premiumData, holdings, cspByTicker, sectorMap, allocationSummary.gesamtkapital));
     renderMonatTab(computeMonthlyPremiums(monthlyData.trades, sel));
 
     const wmComparison = computeWeeklyMonthlyComparison(monthlyData.trades);
@@ -3455,7 +3606,7 @@ const lastTabByGroup = {};
 function activateTab(tabId){
   document.querySelectorAll(".tabbtn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
   document.querySelectorAll(".tabpanel").forEach(p => p.classList.toggle("active", p.id === tabId));
-  if(tabId === "tab-saldo" && typeof drawSaldoChart === "function") drawSaldoChart();
+  if(tabId === "tab-netto" && typeof drawNettoCharts === "function") drawNettoCharts();
   if(tabId === "tab-monat" && typeof drawMonatChart === "function") drawMonatChart();
 }
 function showGroup(group){

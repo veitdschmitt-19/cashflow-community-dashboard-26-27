@@ -2102,7 +2102,9 @@ function renderTaxYears(){
 }
 let nettoChartBridge = null, nettoPending = null;
 
-function renderNettoTab(d){
+function renderNettoTab(d, sel){
+  // Steuer der Brücke = Szenario A (bei „2026 + 2027" die Summe beider Jahre)
+  d.steuerA = computeTaxYears().filter(t => sel === "all" || t.year === sel).reduce((s, t) => s + t.steuerA, 0);
   nettoPending = d;
   const empty = !d.hold.length && !d.einnahmen;
   document.getElementById("nettoEmpty").hidden = !empty;
@@ -2121,7 +2123,7 @@ function renderNettoTab(d){
   document.getElementById("nettoStand").textContent = "Stand " + new Date().toLocaleDateString("de-CH");
   document.getElementById("bridgeHint").textContent =
     "Was wirklich verfügbar ist: realisierte Einnahmen minus Kursverluste im Bestand. Die letzten beiden Balken zeigen, was zusätzlich droht, wenn die offenen Puts im Geld eingebucht werden"
-    + (d.itmTickers.length ? " (" + d.itmTickers.join(", ") + ")" : "") + ", und die Steuer auf die realisierten Einnahmen, falls die Buchverluste nicht realisiert werden.";
+    + (d.itmTickers.length ? " (" + d.itmTickers.join(", ") + ")" : "") + ", und die Steuer aus Szenario A (Buchverluste bleiben liegen). „Netto worst“ = Netto − ITM-Puts − Steuer.";
 
   // Netto je Basiswert
   const worst = d.perTicker.slice(0, 2).filter(x => x.buch < 0).map(x => x.t);
@@ -2159,12 +2161,12 @@ function drawNettoCharts(){
   const steps = [
     ["Prämien", d.s.praemien, "d"], ["Investment-G/V", d.s.investGV, "d"], ["Overnight", d.s.overnight, "d"],
     ["Brutto", null, "t"], ["Buchergebnis", d.buch, "d"], ["Netto", null, "t"],
-    ["ITM-Puts", -d.zuteil, "d"], ["Steuer*", -d.steuerA, "d"], ["Netto worst", null, "t"]
+    ["ITM-Puts", -d.zuteil, "d"], ["Steuer (A)", -d.steuerA, "d"], ["Netto worst", null, "t"]
   ].filter(s => s[2] === "t" || s[1] !== 0);
   let run = 0; const bars = [], cols = [];
   steps.forEach(([l, v, k]) => {
     if(k === "t"){ bars.push([0, run]); cols.push(run >= 0 ? "#5C8DE8" : "#D9695F"); }
-    else { bars.push([run, run + v]); cols.push(v >= 0 ? "#3FB68B" : (l === "Steuer*" || l === "ITM-Puts" ? "#D9A441" : "#D9695F")); run += v; }
+    else { bars.push([run, run + v]); cols.push(v >= 0 ? "#3FB68B" : (l === "Steuer (A)" || l === "ITM-Puts" ? "#D9A441" : "#D9695F")); run += v; }
   });
   document.getElementById("bridgeBox").innerHTML = "<canvas></canvas>";
   nettoChartBridge = new Chart(document.querySelector("#bridgeBox canvas").getContext("2d"), {
@@ -3545,7 +3547,7 @@ function renderAll(sel){
     renderAllocationTab(alloc);
 
     renderBookTab(computeBookPnl(holdings, sectorMap));
-    renderNettoTab(computeNetto(premiumData, holdings, cspByTicker, sectorMap, allocationSummary.gesamtkapital));
+    renderNettoTab(computeNetto(premiumData, holdings, cspByTicker, sectorMap, allocationSummary.gesamtkapital), sel);
     renderMonatTab(computeMonthlyPremiums(monthlyData.trades, sel));
 
     const wmComparison = computeWeeklyMonthlyComparison(monthlyData.trades);

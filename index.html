@@ -414,28 +414,22 @@
     </section>
 
     <section>
-      <h2>Bestand im Detail <span class="tag">Gap-Test nach Falks 2-%-Regel</span></h2>
-      <p class="hint" id="gapHint"></p>
+      <h2>Bestand im Detail</h2>
+      <p class="hint">„Erholung nötig" = Kursanstieg, bis der Einstand wieder erreicht ist. Der Kurs ist aus dem Buchergebnis abgeleitet (ø-Einstieg + Buchergebnis ÷ Anzahl).</p>
       <div style="overflow-x:auto"><table>
-        <thead><tr><th>Ticker</th><th class="num">Hebel</th><th class="num">Stück</th><th class="num">ø Einstieg</th><th class="num">Kurs</th><th class="num">Δ %</th><th class="num">Marktwert</th><th class="num">Buchergebnis</th><th class="num">Erholung nötig</th><th class="num">Gap-Verlust</th><th class="num">Max. Marktwert</th><th>Status</th></tr></thead>
+        <thead><tr><th>Ticker</th><th class="num">Hebel</th><th class="num">Stück</th><th class="num">ø Einstieg</th><th class="num">Kurs</th><th class="num">Δ %</th><th class="num">Marktwert</th><th class="num">Buchergebnis</th><th class="num">Erholung nötig</th></tr></thead>
         <tbody id="tableHold"></tbody>
       </table></div>
     </section>
 
     <section>
-      <h2>Klumpenrisiko <span class="tag">Marktwert + Put-Strikes, hebelgewichtet</span></h2>
-      <p class="hint">Notional = Marktwert des Bestands plus Strike × 100 der offenen Puts. Hebelgewichtet zählen 3x-Produkte dreifach, 2x doppelt. Die gestrichelte Linie bei 30 % ist Falks vorgeschlagene Cluster-Obergrenze.</p>
-      <div class="chartbox" id="clusterBox" style="height:340px"></div>
+      <h2>Steuer-Szenario je Jahr <span class="tag">stark vereinfacht · keine Steuerberatung</span></h2>
+      <p class="hint">Die Steuer wird je Kalenderjahr berechnet, unabhängig von der Jahresauswahl oben. A: Die Buchverluste bleiben liegen, die Einnahmen werden voll versteuert. B: Die Buchverluste 2026 werden noch 2026 realisiert; was dort nicht verrechnet werden kann, wird nach 2027 vorgetragen. Verluste aus Einzelaktien (Aktientopf) sind nur mit Aktiengewinnen verrechenbar. Rechnung in USD mit 26,375 % (25 % + Soli), ohne Sparerpauschbetrag, Kirchensteuer und EUR-Umrechnung.</p>
+      <div id="taxBox"></div>
     </section>
 
-    <section>
-      <h2>Steuer-Szenario <span class="tag">stark vereinfacht · keine Steuerberatung</span></h2>
-      <p class="hint">Die Prämien sind realisiert und damit steuerpflichtig. Die Buchverluste zählen steuerlich erst, wenn sie realisiert werden, und dann je nach Topf: Verluste aus Einzelaktien sind nur mit Aktiengewinnen verrechenbar. Rechnung in USD mit 26,375 % (25 % + Soli), ohne Sparerpauschbetrag, Kirchensteuer und EUR-Umrechnung.</p>
-      <div class="two" id="taxBox"></div>
-    </section>
-
-    <div class="disclaimer">
-      Quelle: Tab „Monthly &amp; Weekly" (Einnahmen, offene Puts samt aktuellem Kurs), Tab „Aktien im Cashflowcycle" (Anzahl, ø-Einstieg, Buchergebnis aus Spalte BB) und Tab „Bilanz" (Kapital). Das Eigenkapital ergibt sich als Kapital minus realisierte Einnahmen. Das Zuteilungsrisiko rechnet (Strike − Kurs) × Anzahl × 100 für alle offenen Puts im Geld, die Prämie ist bereits in den Einnahmen enthalten. Hebel (aus dem Sektortext, Ergänzungen im Skript) und Cluster-Zuordnung sind eigene Einteilungen, keine Korrelationsrechnung. Gap-Annahmen und 2-%-Budget aus Falk Weises Parameter-Rechner. Das Steuer-Szenario ist eine grobe Orientierung, die Topf-Zuordnung von Hebel-ETFs ist offen: Bitte mit Steuerberatung klären. Keine Anlageberatung.
+<div class="disclaimer">
+      Quelle: Tab „Monthly &amp; Weekly" (Einnahmen, offene Puts samt aktuellem Kurs), Tab „Aktien im Cashflowcycle" (Anzahl, ø-Einstieg, Buchergebnis aus Spalte BB) und Tab „Bilanz" (Kapital). Das Eigenkapital ergibt sich als Kapital minus realisierte Einnahmen. Das Zuteilungsrisiko rechnet (Strike − Kurs) × Anzahl × 100 für alle offenen Puts im Geld, die Prämie ist bereits in den Einnahmen enthalten. Der Hebel stammt aus dem Sektortext, mit Ergänzungen im Skript. Das Steuer-Szenario ist eine grobe Orientierung, die Topf-Zuordnung von Hebel-ETFs ist offen: Bitte mit Steuerberatung klären. Keine Anlageberatung.
       <br><br>
       <strong>*</strong> = laut Fundamentalanalyse kritisch. <strong>**</strong> = ETF bzw. nicht in der Fundamentalanalyse-Watchlist.
     </div>
@@ -1978,32 +1972,16 @@ function renderBookTab(data){
 }
 
 /* ======================================================================
-   NETTO-BILANZ: realisierte Einnahmen minus Buchverluste im Bestand, Gap-Test,
-   Klumpenrisiko und Steuer-Szenario (übernommen aus dem privaten Dashboard)
+   NETTO-BILANZ: realisierte Einnahmen minus Buchverluste im Bestand
+   und Steuer-Szenario je Jahr (übernommen aus dem privaten Dashboard)
    ====================================================================== */
 const NB_TAX = 0.26375;                         // 25 % + Soli
-const NB_GAP = { 3: 0.40, 2: 0.30, 1: 0.20 };   // Gap-Annahme über Nacht je Hebel
-const NB_BUDGET = 0.02;                         // ein Gap darf höchstens 2 % des Depots kosten
-const NB_CLUSTER_CAP = 30;                      // Cluster-Obergrenze in %
 // Hebel steht meist im Sektortext („…, 3x)“); wo nicht, hier ergänzen
 const NB_LEV_OVERRIDE = { UPRO: 3, TQQQ: 3, KORU: 3 };
-// eigene Cluster-Einteilung (keine Korrelationsrechnung); alles andere fällt auf den Sektor zurück
-const NB_CLUSTER = {
-  SOXL: "Halbleiter / KI", MU: "Halbleiter / KI", NVDL: "Halbleiter / KI", IREN: "Halbleiter / KI", AMD: "Halbleiter / KI",
-  AGQ: "Edelmetalle / Minen", NUGT: "Edelmetalle / Minen", GDX: "Edelmetalle / Minen", HL: "Edelmetalle / Minen",
-  TQQQ: "Index (Nasdaq / S&P)", UPRO: "Index (Nasdaq / S&P)", KORU: "Südkorea (3x)",
-  DPST: "Regionalbanken / Finanz", SOFI: "Regionalbanken / Finanz", BE: "Bloom Energy"
-};
-
 function nbLeverage(ticker, sektor){
   if(NB_LEV_OVERRIDE[ticker]) return NB_LEV_OVERRIDE[ticker];
   const m = /(\d)x/i.exec(sektor || "");
   return m ? Math.min(3, Math.max(1, +m[1])) : 1;
-}
-function nbCluster(ticker, sektor){
-  if(NB_CLUSTER[ticker]) return NB_CLUSTER[ticker];
-  const c = (sektor || "").replace(/^ETF\s+(hauptsächlich|mixed)\s*[–-]?\s*/i, "").replace(/\s*\(.*?\)/g, "").replace(/^Schwerpunkte:\s*/i, "").trim();
-  return c || "Sonstige";
 }
 const nbPct = (v, d = 1) => v.toLocaleString("de-CH", { minimumFractionDigits: d, maximumFractionDigits: d }) + "%";
 
@@ -2028,13 +2006,11 @@ function computeNetto(premiumData, holdings, cspByTicker, sectorMap, kapital){
   const netto = einnahmen + buch;
   const hasKapital = kapital > 0;
   const eigenkapital = hasKapital ? kapital - einnahmen : null;   // Kapital laut Bilanz minus erwirtschaftete Einnahmen
-  const depotNetto = hasKapital ? kapital + buch : null;
 
   // Offene Puts: Zuteilungsrisiko = (Strike − aktueller Kurs) × Anzahl × 100 für Puts im Geld
   const puts = [];
   Object.values(cspByTicker).forEach(c => c.contracts.forEach(k => puts.push({ t: c.ticker, sektor: c.sektor, strike: k.strike, anzahl: k.anzahl, kurs: k.kurs, dateOut: k.dateOut })));
   puts.forEach(p => {
-    p.lev = nbLeverage(p.t, p.sektor);
     p.itm = (p.kurs > 0 && p.strike > p.kurs) ? (p.strike - p.kurs) * p.anzahl * 100 : 0;
   });
   const zuteil = puts.reduce((t, p) => t + p.itm, 0);
@@ -2049,28 +2025,82 @@ function computeNetto(premiumData, holdings, cspByTicker, sectorMap, kapital){
   perTicker.forEach(x => { x.buch = x.ein + x.bv; x.tip = "Einnahmen " + fmt(x.ein) + " · Buchergebnis " + signed(x.bv); });
   perTicker.sort((a, b) => a.buch - b.buch);
 
-  // Klumpenrisiko: Marktwert + Put-Strikes, hebelgewichtet
-  const cl = {};
-  const addCl = (t, sektor, v, lev) => { const k = nbCluster(t, sektor); const x = cl[k] || (cl[k] = { k, n: 0, w: 0 }); x.n += v; x.w += v * lev; };
-  hold.forEach(h => addCl(h.t, h.sektor, h.mw, h.lev));
-  puts.forEach(p => addCl(p.t, p.sektor, p.strike * 100 * p.anzahl, p.lev));
-  const clusters = Object.values(cl).sort((a, b) => b.w - a.w);
-
-  // Steuer-Szenario: Aktienverluste (Einzelaktien ohne Hebel) nur im Aktientopf verrechenbar
-  const isEtf = h => ETF_TICKERS.has(h.t) || h.lev > 1;
-  const bvAktien = hold.filter(h => !isEtf(h)).reduce((t, h) => t + h.bv, 0);
-  const bvEtf = buch - bvAktien;
-  const steuerA = Math.max(0, einnahmen) * NB_TAX;
-  const steuerB = Math.max(0, einnahmen + bvEtf) * NB_TAX;
-
   return {
-    s, hold, buch, marktwert, einnahmen, netto, kapital: hasKapital ? kapital : null, eigenkapital, depotNetto,
-    puts, zuteil, itmTickers, itmDate, perTicker, clusters, bvAktien, bvEtf, steuerA, steuerB,
-    restVortrag: Math.min(0, einnahmen + bvEtf)
+    s, hold, buch, marktwert, einnahmen, netto, kapital: hasKapital ? kapital : null, eigenkapital,
+    puts, zuteil, itmTickers, itmDate, perTicker
   };
 }
 
-let nettoChartBridge = null, nettoChartCluster = null, nettoPending = null;
+/* Steuer-Szenario je Kalenderjahr. B: Buchverluste 2026 werden 2026 realisiert, der nicht
+   verrechnete Rest wird nach 2027 vorgetragen (getrennt nach sonstigem Topf und Aktientopf). */
+function computeTaxYears(){
+  let vortragSonst = 0, vortragAktien = 0;   // jeweils <= 0
+  return YEARS.map((year, idx) => {
+    const y = DATA.years[year];
+    const premium = computePremiumData(y.monthly.trades, DATA.sectorMap, y.overnight);
+    const einnahmen = premium.summary.gesamt;
+    const isEtf = tk => ETF_TICKERS.has(tk) || nbLeverage(tk, lookupSector(DATA.sectorMap, tk)) > 1;
+    const held = y.holdings.filter(h => h.buch !== null && h.buch !== undefined);
+    const buch = held.reduce((t, h) => t + h.buch, 0);
+    const bvAktien = held.filter(h => !isEtf(h.name)).reduce((t, h) => t + h.buch, 0);
+    const bvEtf = buch - bvAktien;
+    // realisierte Aktiengewinne des Jahres (aus Andienungen von Einzelaktien)
+    const aktienGewinn = Math.max(0, premium.stockData.filter(d => !isEtf(d.t)).reduce((t, d) => t + d.invest, 0));
+
+    const vorSonst = vortragSonst, vorAktien = vortragAktien;
+    // Nur im ersten Jahr werden Buchverluste realisiert – sonst würden sie doppelt gezählt
+    const realAktien = idx === 0 ? bvAktien : 0;
+    const realEtf = idx === 0 ? bvEtf : 0;
+    const aktienTopf = vorAktien + realAktien;                    // Verluste (bzw. Gewinn) im Aktientopf
+    const aktienVerrechnet = Math.min(aktienGewinn, Math.max(0, -aktienTopf));
+    const steuerbar = einnahmen + realEtf + Math.max(0, aktienTopf) - aktienVerrechnet + vorSonst;
+    vortragSonst = Math.min(0, steuerbar);
+    vortragAktien = Math.min(0, aktienTopf + aktienVerrechnet);
+
+    return {
+      year, hasData: y.monthly.trades.length > 0, einnahmen, buch, bvAktien: realAktien, bvEtf: realEtf,
+      vorSonst, vorAktien, aktienVerrechnet, vortragSonst, vortragAktien,
+      steuerA: Math.max(0, einnahmen) * NB_TAX, steuerB: Math.max(0, steuerbar) * NB_TAX
+    };
+  });
+}
+
+function renderTaxYears(){
+  const col = v => v < 0 ? "var(--red)" : "var(--accent)";
+  const line = (label, value, color) => `<div class="line"><span>${label}</span><span${color ? ` style="color:${color}"` : ""}>${value}</span></div>`;
+  const years = computeTaxYears();
+  document.getElementById("taxBox").innerHTML = years.map((t, i) => {
+    const first = i === 0;
+    const nettoA = t.einnahmen + t.buch - t.steuerA;
+    const nettoB = t.einnahmen + (first ? t.buch : 0) - t.steuerB;
+    const a = `<div class="scen"><h3>A · Buchverluste bleiben liegen</h3>
+      ${line("Realisierte Einnahmen " + t.year, signed(t.einnahmen))}
+      ${line("Steuer 26,375 %", fmt(-t.steuerA), "var(--amber)")}
+      ${line("Buchergebnis (unrealisiert)", signed(t.buch), col(t.buch))}
+      <div class="line total"><span>Netto nach Steuer</span><span style="color:${col(nettoA)}">${signed(nettoA)}</span></div></div>`;
+    const b = first
+      ? `<div class="scen"><h3>B · Verluste ${t.year} realisiert</h3>
+      ${line("Realisierte Einnahmen " + t.year, signed(t.einnahmen))}
+      ${line("ETF-/Hebel-Ergebnis realisiert", signed(t.bvEtf), col(t.bvEtf))}
+      ${line("Aktien-Ergebnis → Aktientopf", signed(t.bvAktien), col(t.bvAktien))}
+      ${line("Steuer", fmt(-t.steuerB), "var(--amber)")}
+      <div class="line total"><span>Netto nach Steuer</span><span style="color:${col(nettoB)}">${signed(nettoB)}</span></div>
+      ${line("Vortrag sonstiger Topf → " + (t.year + 1), fmt(t.vortragSonst))}
+      ${line("Vortrag Aktientopf → " + (t.year + 1), fmt(t.vortragAktien))}
+      <p class="hint" style="margin:10px 0 0">Steuerersparnis gegenüber A: <b style="color:var(--amber)">${fmt(t.steuerA - t.steuerB)}</b>. Gilt nur, wenn die Hebel-ETFs steuerlich als sonstige Kapitalerträge verrechenbar sind (offen).</p></div>`
+      : `<div class="scen"><h3>B · mit Verlustvortrag aus ${t.year - 1}</h3>
+      ${line("Realisierte Einnahmen " + t.year, signed(t.einnahmen))}
+      ${line("Vortrag sonstiger Topf", fmt(t.vorSonst), t.vorSonst < 0 ? "var(--red)" : "")}
+      ${line("Vortrag Aktientopf (verrechnet: " + fmt(t.aktienVerrechnet) + ")", fmt(t.vorAktien), t.vorAktien < 0 ? "var(--red)" : "")}
+      ${line("Steuer", fmt(-t.steuerB), "var(--amber)")}
+      <div class="line total"><span>Einnahmen nach Steuer</span><span style="color:${col(nettoB)}">${signed(nettoB)}</span></div>
+      ${line("Restvortrag sonstiger Topf", fmt(t.vortragSonst))}
+      ${line("Restvortrag Aktientopf", fmt(t.vortragAktien))}
+      <p class="hint" style="margin:10px 0 0">Steuerersparnis gegenüber A: <b style="color:var(--amber)">${fmt(t.steuerA - t.steuerB)}</b>. Die 2026 realisierten Verluste werden hier nicht noch einmal angesetzt.</p></div>`;
+    return `<h3 style="font-size:14px;color:#fff;margin:${first ? 0 : 24}px 0 10px">${t.year}${t.hasData ? "" : ' <span style="font-weight:400;font-size:12px;color:var(--text-muted)">– noch keine Trades erfasst</span>'}</h3><div class="two">${a}${b}</div>`;
+  }).join("");
+}
+let nettoChartBridge = null, nettoPending = null;
 
 function renderNettoTab(d){
   nettoPending = d;
@@ -2100,46 +2130,20 @@ function renderNettoTab(d){
     + (worst.length ? " Die größten Netto-Verlierer sind " + worst.join(" und ") + "." : "") + " Ein Tooltip auf dem Balken zeigt Einnahmen und Buchergebnis.";
   renderDivergingBars(document.getElementById("nettoBars"), d.perTicker, "t", false);
 
-  // Bestand im Detail (Gap-Test)
-  const dn = d.depotNetto;
-  const budget = dn > 0 ? dn * NB_BUDGET : null;
-  document.getElementById("gapHint").innerHTML =
-    "Gap-Szenario über Nacht: 3x-ETF −40 %, 2x-ETF −30 %, Aktie −20 %. Bezug ist der <b>Depotwert netto</b> (Kapital minus Buchverlust" + (dn > 0 ? ", " + fmt(dn) : "")
-    + "), weil das das tatsächlich vorhandene Geld ist. Grenze: Ein Gap darf höchstens 2 % des Depots kosten. „Erholung nötig“ = Kursanstieg, bis der Einstand wieder erreicht ist. Der Kurs ist aus dem Buchergebnis abgeleitet (ø-Einstieg + Buchergebnis ÷ Anzahl).";
-  const gapAll = d.hold.reduce((t, h) => t + h.mw * NB_GAP[h.lev], 0);
+  // Bestand im Detail
   const px = v => "$" + v.toLocaleString("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   document.getElementById("tableHold").innerHTML = d.hold.map(h => {
-    const gap = h.mw * NB_GAP[h.lev];
-    const maxMW = budget ? budget / NB_GAP[h.lev] : null;
-    const over = maxMW !== null && h.mw > maxMW;
     const rec = (h.einstand / h.kurs - 1) * 100;
     const c = col(h.bv);
     return `<tr><td>${tickerLabel(h.t)}</td><td class="num">${h.lev}x</td><td class="num">${h.anzahl.toLocaleString("de-CH")}</td>
       <td class="num">${px(h.einstand)}</td><td class="num">${px(h.kurs)}</td>
       <td class="num" style="color:${c}">${nbPct((h.kurs / h.einstand - 1) * 100)}</td>
       <td class="num">${fmt(h.mw)}</td><td class="num" style="color:${c}">${signed(h.bv)}</td>
-      <td class="num">${rec > 0 ? "+" + nbPct(rec, 0) : "–"}</td>
-      <td class="num">${dn > 0 ? nbPct(gap / dn * 100) : "–"}</td><td class="num">${maxMW !== null ? fmt(maxMW) : "–"}</td>
-      <td>${maxMW === null ? "–" : `<span class="pill ${over ? "warn" : "ok"}">${over ? "über Budget" : "im Budget"}</span>`}</td></tr>`;
+      <td class="num">${rec > 0 ? "+" + nbPct(rec, 0) : "–"}</td></tr>`;
   }).join("") + `<tr><td colspan="6" class="name">Summe Bestand</td><td class="num" style="font-weight:700;color:#fff">${fmt(d.marktwert)}</td>
-    <td class="num" style="font-weight:700;color:${col(d.buch)}">${signed(d.buch)}</td><td></td>
-    <td class="num" style="font-weight:700">${dn > 0 ? nbPct(gapAll / dn * 100) : "–"}</td><td colspan="2" class="name">alle Gaps gleichzeitig</td></tr>`;
+    <td class="num" style="font-weight:700;color:${col(d.buch)}">${signed(d.buch)}</td><td></td></tr>`;
 
-  // Steuer-Szenario
-  document.getElementById("taxBox").innerHTML = `
-    <div class="scen"><h3>A · Buchverluste bleiben liegen</h3>
-      <div class="line"><span>Realisierte Einnahmen</span><span>${signed(d.einnahmen)}</span></div>
-      <div class="line"><span>Steuer 26,375 %</span><span style="color:var(--amber)">${fmt(-d.steuerA)}</span></div>
-      <div class="line"><span>Buchergebnis (unrealisiert)</span><span style="color:${col(d.buch)}">${signed(d.buch)}</span></div>
-      <div class="line total"><span>Netto nach Steuer</span><span style="color:${col(d.netto - d.steuerA)}">${signed(d.netto - d.steuerA)}</span></div>
-      <p class="hint" style="margin:10px 0 0">Prämien voll versteuert, die Verluste bringen keine Entlastung.</p></div>
-    <div class="scen"><h3>B · Verluste realisiert, ETF-Verluste verrechenbar</h3>
-      <div class="line"><span>Realisierte Einnahmen</span><span>${signed(d.einnahmen)}</span></div>
-      <div class="line"><span>ETF-/Hebel-Ergebnis</span><span style="color:${col(d.bvEtf)}">${signed(d.bvEtf)}</span></div>
-      <div class="line"><span>Aktien-Ergebnis → Aktientopf</span><span style="color:${col(d.bvAktien)}">${signed(d.bvAktien)}</span></div>
-      <div class="line"><span>Steuer</span><span style="color:var(--amber)">${fmt(-d.steuerB)}</span></div>
-      <div class="line total"><span>Netto nach Steuer</span><span style="color:${col(d.netto - d.steuerB)}">${signed(d.netto - d.steuerB)}</span></div>
-      <p class="hint" style="margin:10px 0 0">Verlustvortrag sonstiger Topf ${fmt(d.restVortrag)}, Aktientopf ${signed(d.bvAktien)}. Differenz zu A: <b style="color:var(--amber)">${fmt(d.steuerA - d.steuerB)}</b>. Gilt nur, wenn die Hebel-ETFs steuerlich als sonstige Kapitalerträge verrechenbar sind (offen).</p></div>`;
+  renderTaxYears();
 
   if(document.getElementById("tab-netto").classList.contains("active")) drawNettoCharts();
 }
@@ -2149,7 +2153,6 @@ function drawNettoCharts(){
   const d = nettoPending;
   if(!d || (!d.hold.length && !d.einnahmen)) return;
   if(nettoChartBridge){ nettoChartBridge.destroy(); nettoChartBridge = null; }
-  if(nettoChartCluster){ nettoChartCluster.destroy(); nettoChartCluster = null; }
   const mono = { family: "JetBrains Mono", size: 11 };
 
   // Brücke von brutto zu netto (schwebende Balken)
@@ -2173,29 +2176,6 @@ function drawNettoCharts(){
       scales: {
         x: { grid: { display: false }, ticks: { color: "#C9D1D9", font: { family: "Inter", size: 11 } } },
         y: { grid: { color: "#2A313C" }, ticks: { color: "#8B949E", font: mono, callback: v => fmt(v) } }
-      }
-    }
-  });
-
-  // Klumpenrisiko
-  const sumN = d.clusters.reduce((t, c) => t + c.n, 0) || 1, sumW = d.clusters.reduce((t, c) => t + c.w, 0) || 1;
-  document.getElementById("clusterBox").innerHTML = "<canvas></canvas>";
-  nettoChartCluster = new Chart(document.querySelector("#clusterBox canvas").getContext("2d"), {
-    type: "bar",
-    data: {
-      labels: d.clusters.map(c => c.k),
-      datasets: [
-        { label: "Anteil am Notional", data: d.clusters.map(c => c.n / sumN * 100), backgroundColor: "#5C8DE8", borderRadius: 3 },
-        { label: "Anteil hebelgewichtet", data: d.clusters.map(c => c.w / sumW * 100), backgroundColor: "#D9695F", borderRadius: 3 },
-        { type: "line", label: "Obergrenze " + NB_CLUSTER_CAP + " %", data: d.clusters.map(() => NB_CLUSTER_CAP), borderColor: "#D9A441", borderDash: [6, 4], pointRadius: 0, borderWidth: 1.5 }
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { position: "bottom", labels: { color: "#C9D1D9", font: { family: "Inter", size: 12 } } }, tooltip: { callbacks: { label: c => c.dataset.label + ": " + c.parsed.y.toFixed(1) + "%" } } },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: "#C9D1D9", font: { family: "Inter", size: 11 } } },
-        y: { suggestedMax: 60, grid: { color: "#2A313C" }, ticks: { color: "#8B949E", font: mono, callback: v => v + "%" } }
       }
     }
   });
